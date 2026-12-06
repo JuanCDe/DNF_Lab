@@ -102,7 +102,12 @@ def online_video(value):
         raise ValueError("Enter the link to a CMAS TV replay.")
     application_id = os.environ.get("DNF_CMAS_APPLICATION_ID", "").strip()
     if not application_id:
-        raise ValueError("Set DNF_CMAS_APPLICATION_ID to enable CMAS TV replay links.")
+        raise ValueError(
+            "CMAS TV replay links need an authorized CMAS TV/Sportall application ID. "
+            "Contact CMAS TV or Sportall to request one, then set DNF_CMAS_APPLICATION_ID "
+            "before starting DNF Lab and restart the app. "
+            "You can also open the replay on CMAS TV or load a video file you have downloaded."
+        )
     item_id = match[1]
     item = sportall("""
         query DnfVideo($id: ID!) {

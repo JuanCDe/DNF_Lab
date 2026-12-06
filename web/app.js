@@ -3,7 +3,7 @@ import { analysisExportRows } from './analysis-export.js';
 import { wireAthletePicker } from './athlete-picker.js';
 import { hlsPlayer, rates, rememberedHandle, rememberFile, timedLink, videoLink } from './media.js';
 import { analyze, eventNames, kickNames, measured, parseLegacy, parseTime, pendingRelease, positive, validateTimeline } from './metrics.js';
-import { athleteSexes, avatar, clock, date, download, esc, eventIcons, eventKeys, icon, num, options, safeUrl, wireScatterLabels } from './ui.js';
+import { athleteSexes, avatar, clock, date, download, errorMessage, esc, eventIcons, eventKeys, icon, num, options, safeUrl, wireScatterLabels } from './ui.js';
 import { athletesView, captureFeedback, comparison, competitionKey, markerStatus, nav, orderedRuns, scatterPresets, sourceLabel, splitTable, studio, studioMetrics, techniqueView, timeline } from './views.js';
 
 const $ = selector => document.querySelector(selector);
@@ -336,7 +336,7 @@ function clearMedia() {
 function videoMessage(message, error = false) {
   const note = $('#video-note');
   if (!note) return;
-  note.textContent = message;
+  note.innerHTML = error ? errorMessage(message) : esc(message);
   note.classList.toggle('error', error);
 }
 
@@ -767,7 +767,7 @@ function openForm(title, body, submit, label = 'Save', variant = 'primary') {
       dialog.close();
       if (typeof after === 'function') after();
     } catch (error) {
-      form.querySelector('.form-error').textContent = error.message;
+      form.querySelector('.form-error').innerHTML = errorMessage(error.message);
     } finally {
       button.disabled = false;
       button.removeAttribute('aria-busy');
