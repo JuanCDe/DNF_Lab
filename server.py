@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from unicodedata import normalize
 
-from online import online_video, search_photos, video_sessions
+from online import cmas_login, online_video, search_photos, video_sessions
 
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
@@ -124,7 +124,9 @@ class Handler(SimpleHTTPRequestHandler):
             action = {"/api/photos": search_photos, "/api/video": online_video,
                       "/api/video-sessions": video_sessions}[url.path]
             try:
-                return self.json_response(action(params.get(key, [""])[0]))
+                value = params.get(key, [""])[0]
+                result = action(value, self.headers.get("X-CMAS-Token", "")) if url.path == "/api/video" else action(value)
+                return self.json_response(result)
             except ValueError as error:
                 return self.json_response({"error": str(error)}, 400)
             except (OSError, TimeoutError):
@@ -142,6 +144,24 @@ class Handler(SimpleHTTPRequestHandler):
             }
             data["competitionDates"] = dict(db.execute("SELECT name_key, date FROM competition_dates"))
         self.json_response(data)
+
+    def do_POST(self):
+        if not self.request_is_local():
+            return self.json_response({"error": "This service is available on this computer only."}, 403)
+        if urlsplit(self.path).path != "/api/cmas-login":
+            return self.json_response({"error": "Unknown endpoint."}, 404)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 16384 or self.headers.get_content_type() != "application/json":
+                raise ValueError("Invalid sign-in request.")
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid sign-in request.")
+            return self.json_response(cmas_login(payload.get("email"), payload.get("password")))
+        except ValueError as error:
+            return self.json_response({"error": str(error)}, 400)
+        except (OSError, TimeoutError):
+            return self.json_response({"error": "CMAS TV sign-in is temporarily unavailable."}, 502)
 
     def do_PUT(self):
         self.mutate()

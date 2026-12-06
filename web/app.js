@@ -10,6 +10,7 @@ const $ = selector => document.querySelector(selector);
 const playbackTarget = () => media?.youtube ? media.playback : $('#video');
 const content = $('#content');
 const dialog = $('#dialog');
+let cmasToken = '';
 const pending = new Map();
 const failed = new Map();
 const inputSaves = new Map();
@@ -46,7 +47,12 @@ function newRun(fields = {}) {
 
 async function api(url, method = 'GET', body) {
   const response = await fetch(url, {
-    method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    method,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(url.startsWith('/api/video?') && cmasToken ? { 'X-CMAS-Token': cmasToken } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
@@ -414,11 +420,11 @@ async function resolveLink(record, link, position, request = ++mediaRequest) {
   }
 }
 
-function loadVideoLink() {
+function loadVideoLink(initialUrl = run.videoUrl) {
   const current = run;
   let sessions = [];
   let collectionUrl = '';
-  openForm('Video link', field('url', 'YouTube, CMAS TV competition or video URL', current.videoUrl,
+  openForm('Video link', field('url', 'YouTube, CMAS TV competition or video URL', initialUrl,
     'type="url" required placeholder="https://…"') +
     '<div id="cmas-sessions" aria-live="polite"></div>' +
     field('position', 'Start at (seconds or hh:mm:ss)', '', 'placeholder="' + (measured(current.videoAnchor) ? clock(current.videoAnchor,3) : 'From the link, if present') + '"') +
@@ -467,6 +473,30 @@ function loadVideoLink() {
     collectionUrl = '';
     $('#cmas-sessions').replaceChildren();
   });
+}
+
+function signInCmas() {
+  const record = run;
+  const pendingLink = dialog.open ? dialog.querySelector('[name="session"]')?.value
+    || dialog.querySelector('[name="url"]')?.value : '';
+  openForm('Sign in to CMAS TV',
+    '<p>Use your CMAS TV account to open this replay. Your credentials are sent to Sportall for sign-in. Your session lasts until you reload DNF Lab.</p>' +
+    field('email', 'CMAS TV email', '', 'type="email" autocomplete="username" required') +
+    field('password', 'Password', '', 'type="password" autocomplete="current-password" required'),
+    async data => {
+      const password = dialog.querySelector('[name="password"]');
+      try {
+        const result = await api('/api/cmas-login', 'POST', {email: data.get('email'), password: data.get('password')});
+        cmasToken = result.token;
+      } finally {
+        password.value = '';
+      }
+      return () => {
+        if (run !== record) return;
+        if (pendingLink) loadVideoLink(pendingLink);
+        else restoreMedia(record);
+      };
+    }, 'Sign in');
 }
 
 async function setVideoSource() {
@@ -1360,6 +1390,7 @@ function exportTechniqueAnalysis() {
 const handlers = {
   'load-video': selectLocalFile,
   'load-link': loadVideoLink,
+  'cmas-login': signInCmas,
   'restore-video': () => restoreMedia(run),
   'new-run': () => enterRun(newRun({ competition:run.competition, pool:run.pool }),true),
   'open-run': openRuns,

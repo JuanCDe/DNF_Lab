@@ -58,11 +58,12 @@ export function errorMessage(message, source = '') {
     return esc(message) + link;
   }
   if (String(message).includes('DNF_CMAS_APPLICATION_ID')) {
-    return 'CMAS TV replay links need an authorized CMAS TV/Sportall application ID. ' +
-      '<a href="mailto:contact@sportall.fr?subject=CMAS%20TV%20application%20ID%20for%20DNF%20Lab">Contact Sportall to request an application ID</a>. ' +
-      'Once you receive it, set DNF_CMAS_APPLICATION_ID before starting DNF Lab and restart the app. ' +
-      'You can also <a href="https://tv.cmas.org/" target="_blank" rel="noopener noreferrer">open the replay on CMAS TV</a> ' +
-      'or load a video file you have downloaded.';
+    return 'Restart DNF Lab to enable automatic CMAS TV configuration, then retry the video.';
+  }
+  if (String(message).startsWith('Sign in to CMAS TV in DNF Lab')
+      || String(message).startsWith('This replay requires your CMAS TV account.')) {
+    return 'This replay requires your CMAS TV account. ' +
+      '<button type="button" class="button secondary" data-action="cmas-login">Sign in to CMAS TV</button>';
   }
   return esc(message);
 }

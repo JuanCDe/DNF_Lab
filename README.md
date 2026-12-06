@@ -44,7 +44,7 @@ Studio can export an attempt as CSV and import technique notation copied from Ex
 
 ## Video sources
 
-DNF Lab supports local files, YouTube, and direct MP4, WebM, and HLS links. Playback depends on the browser and the source. For example, a YouTube video must allow embedding. To enable CMAS TV replay links, set `DNF_CMAS_APPLICATION_ID` to a Sportall application ID authorized for CMAS TV before starting the server. Playback is subject to the provider's access controls.
+DNF Lab supports local files, YouTube, and direct MP4, WebM, and HLS links. Playback depends on the browser and the source. For example, a YouTube video must allow embedding. CMAS TV uses automatic application configuration. Paste a competition link to choose a session, or paste a replay link directly. When a replay requires an account, use Sign in to CMAS TV in DNF Lab. Credentials are sent to Sportall for authentication. The session token stays in memory until the page is reloaded. Playback is subject to the provider's access controls. `DNF_CMAS_APPLICATION_ID` can optionally override the public application identifier.
 
 ## Local storage and privacy
 
