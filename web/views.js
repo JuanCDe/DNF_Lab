@@ -373,7 +373,7 @@ export function athletesView(athletes, runs, state, competitionDate) {
             ${chart(history.reverse().map(([r, m]) => ({
               label: competitionDate(r) || r.competition || 'Session',
               name: `${r.competition || 'Untitled session'} · ${date(competitionDate(r))}`,
-              value: m.inconsistent ? null : techValue(m, state.metric),
+              value: m.inconsistent && !(r.dq && state.metric === 'distance') ? null : techValue(m, state.metric),
               dq: r.dq,
             })), {label:historyMetrics[state.metric][0],unit:historyMetrics[state.metric][1],kind:'line',sex:athlete.sex})}
           </section>

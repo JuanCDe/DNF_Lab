@@ -102,13 +102,11 @@ const dqCross = (x, y) => `<g transform="translate(${x} ${y})" aria-hidden="true
 
 export function chart(items, { label, unit, kind = 'bar', sex = '' }) {
   const data = items.filter(point => measured(point.value));
-  const hasDq = items.some(point => point.dq);
-  const hasUnmeasuredDq = items.some(point => point.dq && !measured(point.value));
-  if (!data.length && !hasDq) return '<div class="empty compact">' + icon('chart') + '<p>No data to plot.</p></div>';
+  if (!data.length) return '<div class="empty compact">' + icon('chart') + '<p>No data to plot.</p></div>';
+  const hasDq = data.some(point => point.dq);
   const compact = items.length <= 3;
   const width = compact ? 360 : Math.max(560, Math.min(items.length, 40) * 75);
-  const left = 59, right = 28, top = 26, bottom = data.length ? 188 : 16;
-  const height = bottom + (hasUnmeasuredDq ? 50 : 36);
+  const left = 59, right = 28, top = 26, bottom = 188;
   const max = Math.max(...data.map(point => point.value), .01);
   const stepBase = 10 ** Math.floor(Math.log10(max / 4));
   const step = Math.ceil(max / (4 * stepBase)) * stepBase;
@@ -119,7 +117,7 @@ export function chart(items, { label, unit, kind = 'bar', sex = '' }) {
   const barWidth = Math.min(42, slot * .54);
   let path = '';
   let inLine = false;
-  const lines = (data.length ? [0, 1, 2, 3, 4] : []).map(i => {
+  const lines = [0, 1, 2, 3, 4].map(i => {
     const y = dy(i * step);
     return `<line x1="${left}" x2="${width - right}" y1="${y}" y2="${y}" class="grid-line"/><text x="${left - 9}" y="${y + 4}" text-anchor="end">${num(i * step, 2)}</text>`;
   }).join('');
@@ -127,26 +125,24 @@ export function chart(items, { label, unit, kind = 'bar', sex = '' }) {
     const x = dx(index);
     const axis = items.length <= 12 || index % Math.ceil(items.length / 12) === 0;
     const category = point.sex ?? sex;
-    const hasValue = measured(point.value);
-    const measurement = hasValue ? `${num(point.value)} ${unit}` : 'No plottable measurement';
-    const title = esc(`${point.name ?? point.label}, ${sexLabel(category)}, ${measurement}${point.dq ? ', Disqualified' : ''}`);
     const xLabel = axis ? `<text x="${x}" y="${bottom + 22}" text-anchor="middle">${esc(point.label.slice(0, 13))}</text>` : '';
-    if (!point.dq && !hasValue) {
+    if (!measured(point.value)) {
       inLine = false;
       return xLabel;
     }
-    const y = hasValue ? dy(point.value) : bottom + 38;
+    const title = esc(`${point.name ?? point.label}, ${sexLabel(category)}, ${num(point.value)} ${unit}${point.dq ? ', Disqualified' : ''}`);
+    const y = dy(point.value);
     if (!point.dq) path += (inLine ? ' L' : ' M') + x + ',' + y;
-    inLine = hasValue && !point.dq;
+    inLine = !point.dq;
     const shape = point.dq
       ? dqCross(x, y)
       : kind === 'line'
       ? `<circle cx="${x}" cy="${y}" r="5"/>`
       : `<rect x="${x - barWidth / 2}" y="${y}" width="${barWidth}" height="${Math.max(1, bottom - y)}" rx="3"/>`;
-    return `<g class="chart-point ${sexClass(category)}${point.dq ? ' disqualified' : ''}" tabindex="0" role="img" aria-label="${title}"><title>${title}</title>${shape}${hasValue && items.length <= 10 ? `<text class="value" x="${x}" y="${y - 9}" text-anchor="middle">${num(point.value)}</text>` : ''}</g>${xLabel}`;
+    return `<g class="chart-point ${sexClass(category)}${point.dq ? ' disqualified' : ''}" tabindex="0" role="img" aria-label="${title}"><title>${title}</title>${shape}${items.length <= 10 ? `<text class="value" x="${x}" y="${y - 9}" text-anchor="middle">${num(point.value)}</text>` : ''}</g>${xLabel}`;
   }).join('');
   return `<div class="chart-scroll"><svg class="chart series${compact ? ' compact-series' : ''}"
-    style="--series-width:${width}px" viewBox="0 0 ${width} ${height}" role="${hasDq ? 'group' : 'img'}" aria-label="${esc(label)} (${esc(unit)})">${data.length ? `<text x="${left}" y="13">${esc(unit)}</text>` : ''}${lines}${kind === 'line' && path ? `<path d="${path}" class="trend ${sexClass(sex)}"/>` : ''}${points}</svg></div>${hasDq ? `
+    style="--series-width:${width}px" viewBox="0 0 ${width} 224" role="${hasDq ? 'group' : 'img'}" aria-label="${esc(label)} (${esc(unit)})"><text x="${left}" y="13">${esc(unit)}</text>${lines}${kind === 'line' && path ? `<path d="${path}" class="trend ${sexClass(sex)}"/>` : ''}${points}</svg></div>${hasDq ? `
     <p class="chart-key dq-label"><span aria-hidden="true">×</span> Disqualified</p>` : ''}`;
 }
 
