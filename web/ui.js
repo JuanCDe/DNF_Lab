@@ -50,7 +50,13 @@ const icons = {
 export const icon = name => '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (icons[name] ?? '') + '</svg>';
 export const eventIcons = { i: 'start', b: 'arm', p: 'kick', m: 'wall', r: 'release', v: 'midpoint', f: 'finish' };
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-export function errorMessage(message) {
+export function errorMessage(message, source = '') {
+  if (String(message).startsWith('This CMAS TV link opens a page or collection.')) {
+    const url = safeUrl(source);
+    const link = url && new URL(url).hostname === 'tv.cmas.org'
+      ? ` <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Choose a replay on CMAS TV</a>.` : '';
+    return esc(message) + link;
+  }
   if (String(message).includes('DNF_CMAS_APPLICATION_ID')) {
     return 'CMAS TV replay links need an authorized CMAS TV/Sportall application ID. ' +
       '<a href="mailto:contact@sportall.fr?subject=CMAS%20TV%20application%20ID%20for%20DNF%20Lab">Contact Sportall to request an application ID</a>. ' +

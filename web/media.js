@@ -23,6 +23,9 @@ export function videoLink(raw) {
   if (!safe) throw new Error('Enter a valid HTTP or HTTPS video URL.');
   const url = new URL(safe);
   const cmas = url.hostname === 'tv.cmas.org';
+  if (cmas && !/^\/sportitem\/[0-9a-f]{24}\/?$/i.test(url.pathname)) {
+    throw new Error('This CMAS TV link opens a page or collection. Open it on CMAS TV, choose a competition and a specific replay session, then copy that session’s link containing /sportitem/ into DNF Lab.');
+  }
   const youtube = youtubeId(url);
   if (youtube !== null) {
     if (!/^[\w-]{11}$/.test(youtube)) throw new Error('Enter a link to a YouTube video.');

@@ -333,10 +333,10 @@ function clearMedia() {
   if (previous?.file) URL.revokeObjectURL(previous.url);
 }
 
-function videoMessage(message, error = false) {
+function videoMessage(message, error = false, source = '') {
   const note = $('#video-note');
   if (!note) return;
-  note.innerHTML = error ? errorMessage(message) : esc(message);
+  note.innerHTML = error ? errorMessage(message, source) : esc(message);
   note.classList.toggle('error', error);
 }
 
@@ -407,7 +407,7 @@ async function resolveLink(record, link, position, request = ++mediaRequest) {
     return resolved;
   } catch (error) {
     if (request === mediaRequest && run === record && activeView === 'studio') {
-      videoMessage(error.message, true);
+      videoMessage(error.message, true, link.url);
       notify(error.message, true);
     }
     return false;
@@ -767,7 +767,7 @@ function openForm(title, body, submit, label = 'Save', variant = 'primary') {
       dialog.close();
       if (typeof after === 'function') after();
     } catch (error) {
-      form.querySelector('.form-error').innerHTML = errorMessage(error.message);
+      form.querySelector('.form-error').innerHTML = errorMessage(error.message, form.elements.namedItem('url')?.value);
     } finally {
       button.disabled = false;
       button.removeAttribute('aria-busy');

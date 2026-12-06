@@ -99,7 +99,11 @@ def online_video(value):
         raise ValueError("Use a CMAS TV replay or a direct MP4, WebM or HLS link.")
     match = re.fullmatch(r"/sportitem/([0-9a-fA-F]{24})/?", parsed.path)
     if not match:
-        raise ValueError("Enter the link to a CMAS TV replay.")
+        raise ValueError(
+            "This CMAS TV link opens a page or collection. Open it on CMAS TV, "
+            "choose a competition and a specific replay session, then copy that "
+            "session’s link containing /sportitem/ into DNF Lab."
+        )
     application_id = os.environ.get("DNF_CMAS_APPLICATION_ID", "").strip()
     if not application_id:
         raise ValueError(
