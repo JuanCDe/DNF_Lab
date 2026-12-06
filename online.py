@@ -79,7 +79,7 @@ def search_photos(name):
     return {"query": query, "images": images}
 
 
-def sportall(query, variables, application_id):
+def sportall(query, variables, application_id=""):
     request = Request(
         "https://service-platform.sportall.tv/graphql",
         data=json.dumps({"query": query, "variables": variables}).encode(),
@@ -89,6 +89,34 @@ def sportall(query, variables, application_id):
     with urlopen(request, timeout=12) as response:
         result = json.load(response)
     return result.get("data") or {}
+
+
+def video_sessions(value):
+    if len(value) > 2000 or not public_url(value):
+        raise ValueError("Enter a valid CMAS TV competition URL.")
+    parsed = urlsplit(value)
+    match = re.fullmatch(r"/sportitemset/([0-9a-fA-F]{24})/?", parsed.path)
+    if parsed.hostname != "tv.cmas.org" or not match:
+        raise ValueError("Enter a CMAS TV competition link containing /sportitemset/.")
+    competition = sportall("""
+        query DnfSessions($id: ID!) {
+          sportItemSet(id: $id) {
+            title items { id title subtitle }
+          }
+        }
+    """, {"id": match[1]}).get("sportItemSet")
+    if not competition:
+        raise ValueError("CMAS TV could not find this competition.")
+    sessions = [
+        {"url": "https://tv.cmas.org/sportitem/" + item["id"],
+         "title": item.get("title") or "Untitled session",
+         "subtitle": item.get("subtitle") or ""}
+        for item in competition.get("items") or []
+        if re.fullmatch(r"[0-9a-fA-F]{24}", item.get("id", ""))
+    ]
+    if not sessions:
+        raise ValueError("This CMAS TV competition has no sessions available yet.")
+    return {"title": competition.get("title") or "CMAS TV", "sessions": sessions}
 
 
 def online_video(value):

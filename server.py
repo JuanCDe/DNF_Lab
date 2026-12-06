@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from unicodedata import normalize
 
-from online import online_video, search_photos
+from online import online_video, search_photos, video_sessions
 
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
@@ -119,9 +119,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(HTTPStatus.FORBIDDEN)
         url = urlsplit(self.path)
         params = parse_qs(url.query)
-        if url.path in ("/api/photos", "/api/video"):
+        if url.path in ("/api/photos", "/api/video", "/api/video-sessions"):
             key = "name" if url.path == "/api/photos" else "url"
-            action = search_photos if key == "name" else online_video
+            action = {"/api/photos": search_photos, "/api/video": online_video,
+                      "/api/video-sessions": video_sessions}[url.path]
             try:
                 return self.json_response(action(params.get(key, [""])[0]))
             except ValueError as error:

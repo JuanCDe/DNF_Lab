@@ -416,14 +416,36 @@ async function resolveLink(record, link, position, request = ++mediaRequest) {
 
 function loadVideoLink() {
   const current = run;
-  openForm('Video link', field('url', 'YouTube, CMAS TV or video URL', current.videoUrl,
+  let sessions = [];
+  let collectionUrl = '';
+  openForm('Video link', field('url', 'YouTube, CMAS TV competition or video URL', current.videoUrl,
     'type="url" required placeholder="https://…"') +
+    '<div id="cmas-sessions" aria-live="polite"></div>' +
     field('position', 'Start at (seconds or hh:mm:ss)', '', 'placeholder="' + (measured(current.videoAnchor) ? clock(current.videoAnchor,3) : 'From the link, if present') + '"') +
     (current.events.length ? '<label class="check-line"><input type="checkbox" name="sameRecording"> This is the same recording and timeline</label>' : ''),
   async data => {
-    const link = videoLink(data.get('url'));
+    let link = videoLink(data.get('url'));
     const value = parseTime(data.get('position'));
     if (Number.isNaN(value)) throw new Error('Enter seconds or a time such as 02:23:08.');
+    if (link.collection) {
+      if (collectionUrl !== link.url || !sessions.length) {
+        const panel = $('#cmas-sessions');
+        const result = await api('/api/video-sessions?url=' + encodeURIComponent(link.url));
+        if (!dialog.open || run !== current || !panel.isConnected
+            || panel.closest('form').elements.url.value !== data.get('url')) return false;
+        collectionUrl = link.url;
+        sessions = result.sessions;
+        panel.innerHTML = `<p>${esc(result.title)}</p><label>Replay session
+          <select name="session" required>${options([['', 'Choose a session…'],
+            ...sessions.map(session => [session.url, [session.title, session.subtitle.trim()].filter(Boolean).join(' · ')])], '')}</select></label>`;
+        dialog.querySelector('[name="session"]').focus();
+        return false;
+      }
+      const session = sessions.find(item => item.url === data.get('session'));
+      if (!session) throw new Error('Choose a replay session.');
+      link = videoLink(session.url);
+      link.position = videoLink(data.get('url')).position;
+    }
     if (current.events.length && current.videoUrl !== link.url && current.videoName && !data.get('sameRecording')) {
       throw new Error('Confirm that the new link uses the same timeline as the existing markers.');
     }
@@ -440,6 +462,11 @@ function loadVideoLink() {
     await queueSave(current);
     refreshStudio();
   }, 'Open link');
+  dialog.querySelector('[name="url"]').addEventListener('input', () => {
+    sessions = [];
+    collectionUrl = '';
+    $('#cmas-sessions').replaceChildren();
+  });
 }
 
 async function setVideoSource() {
@@ -764,6 +791,7 @@ function openForm(title, body, submit, label = 'Save', variant = 'primary') {
     form.querySelector('.form-error').textContent = '';
     try {
       const after = await submit(new FormData(form));
+      if (after === false) return;
       dialog.close();
       if (typeof after === 'function') after();
     } catch (error) {
