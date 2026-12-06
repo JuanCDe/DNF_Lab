@@ -315,8 +315,10 @@ export function athletesView(athletes, runs, state, competitionDate) {
   const allRuns = runs.filter(run => run.athleteId === athlete?.id);
   const attempts = orderedRuns(allRuns.filter(run => (state.pool === 'all' || run.pool === state.pool)), competitionDate);
   const measuredAttempts = attempts.map(run => [run, analyze(run)]);
-  const summary = measuredAttempts.filter(([, m]) => m.finished && !m.inconsistent);
-  const disqualified = summary.filter(([r]) => r.dq).length;
+  const isComplete = m => m.finished && !m.inconsistent;
+  const summary = measuredAttempts.filter(([, m]) => isComplete(m));
+  const history = measuredAttempts.filter(([r, m]) => r.dq || isComplete(m));
+  const disqualified = history.filter(([r]) => r.dq).length;
   const run = attempts.find(r => r.id === state.runId) ?? summary[0]?.[0] ?? attempts[0];
   const counts = id => runs.filter(r => r.athleteId === id).length;
   return `
@@ -346,7 +348,8 @@ export function athletesView(athletes, runs, state, competitionDate) {
               <div class="attempt-item">
                 <button type="button" data-load-run="${esc(r.id)}" class="attempt">
                   <span><strong>${esc(r.competition || 'Untitled session')}</strong>
-                    <small>${date(competitionDate(r))} / ${r.pool} m / ${m.finished ? sourceLabel(r) : 'Draft'}${r.dq ? ' / <span class="dq-label">Disqualified</span>' : ''}</small></span>
+                    <small>${[date(competitionDate(r)), r.pool + ' m', m.finished ? sourceLabel(r) : !r.dq && 'Draft',
+                      r.dq && '<span class="dq-label">Disqualified</span>'].filter(Boolean).join(' / ')}</small></span>
                   <span class="number">${unit(m.distance,'m')} <small>${clock(m.time,0)}</small></span>
                   ${icon('arrow')}
                 </button>
@@ -357,7 +360,7 @@ export function athletesView(athletes, runs, state, competitionDate) {
               </div>`).join('')}</div>` : empty('folder',state.pool === 'all' ? 'No attempts yet' : 'No attempts in this pool', state.pool === 'all' ? 'Start a new attempt for this athlete.' : 'Choose another pool or start a new attempt.')}
           </section>
           <section class="panel profile-summary">
-            ${titleRow('Performance history', `${summary.length} ${summary.length === 1 ? 'attempt' : 'attempts'}${disqualified ? ' / ' + disqualified + ' disqualified' : ''}`,
+            ${titleRow('Performance history', `${history.length} ${history.length === 1 ? 'attempt' : 'attempts'}${disqualified ? ' / ' + disqualified + ' disqualified' : ''}`,
               `<label class="history-metric">Metric <select id="history-metric">${options(Object.entries(historyMetrics).map(([key,[label]])=>[key,label]),state.metric)}</select></label>`)}
             <dl class="metrics bio-metrics">
               ${metric('Average distance', num(mean(summary.map(([,m])=>m.distance))), 'm')}
@@ -367,7 +370,12 @@ export function athletesView(athletes, runs, state, competitionDate) {
               ${metric('Average 100 m time', clock(mean(summary.map(([,m])=>m.fixed[100]?.time))))}
               ${metric('Meters per eq. cycle', num(mean(summary.map(([,m])=>m.metresPerEq))), 'm')}
             </dl>
-            ${chart([...summary].reverse().map(([r,m])=>({ label:competitionDate(r) || r.competition || 'Session', name: r.competition, value:techValue(m,state.metric), dq:r.dq })), {label:historyMetrics[state.metric][0],unit:historyMetrics[state.metric][1],kind:'line',sex:athlete.sex})}
+            ${chart(history.reverse().map(([r, m]) => ({
+              label: competitionDate(r) || r.competition || 'Session',
+              name: `${r.competition || 'Untitled session'} · ${date(competitionDate(r))}`,
+              value: m.inconsistent ? null : techValue(m, state.metric),
+              dq: r.dq,
+            })), {label:historyMetrics[state.metric][0],unit:historyMetrics[state.metric][1],kind:'line',sex:athlete.sex})}
           </section>
           ${run ? profileAttempt(run,state.split,athlete.sex,competitionDate(run)) : ''}
         `
@@ -572,8 +580,8 @@ export function comparison(athletes, runs, state, filtersChanged, competitionDat
           if (key === 'name') return `<th scope="row"><button class="table-person" type="button" data-view-athlete="${esc(row.athlete.id)}"
             ${state.mode !== 'mean' ? `data-compare-run="${esc(row.run.id)}"` : ''} title="${esc(value)}">${avatar(row.athlete)}<strong>${esc(value)}</strong>${row.disqualified
               ? state.mode === 'mean'
-                ? `<small title="Disqualified attempts included: ${row.disqualified}">incl. DQ</small>`
-                : '<small title="Disqualified">DQ</small>'
+                ? `<small class="dq-label" title="Disqualified attempts included: ${row.disqualified}">incl. DQ</small>`
+                : '<small class="dq-label" title="Disqualified">DQ</small>'
               : ''}</button></th>`;
           const quality = scales.get(key).get(value);
           const display = field.time ? clock(value,2) : unit(value,field.unit,field.digits ?? 2);
