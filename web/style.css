@@ -721,15 +721,11 @@ tbody tr:last-child > * { border-bottom: 0; }
 .chart .trend { fill: none; stroke: var(--plot-color); stroke-width: 2; }
 .chart .value { fill: var(--ink); font-weight: 650; }
 .chart-point :is(rect, circle) { fill: var(--plot-color); }
-.chart-point:is(:hover, :focus-visible) :is(rect, circle) { stroke: var(--ink); stroke-width: 1.5; }
-.chart-point.disqualified :is(rect, circle) { fill: var(--surface); stroke: var(--red); stroke-width: 2; }
-.chart-point.disqualified:is(:hover, :focus-visible) :is(rect, circle) { stroke-width: 3; }
-.chart .dq-status { fill: var(--red); font-weight: 650; }
-.chart-key { margin: 4px 0 0; text-align: center; color: var(--muted); font-size: var(--text-xs); }
-.chart-key .dq-point-key::before {
-  content: ""; display: inline-block; width: 10px; height: 10px; margin-inline-end: 5px;
-  border: 2px solid currentColor; border-radius: 50%;
-}
+.chart-point:is(:hover, :focus-visible) :is(rect, circle):not(.dq-hit-area) { stroke: var(--ink); stroke-width: 1.5; }
+.chart-point .dq-hit-area { fill: transparent; stroke: none; }
+.chart .dq-cross { fill: none; stroke: var(--red); stroke-width: 2.5; stroke-linecap: round; }
+.chart-point:is(:hover, :focus-visible, [aria-pressed="true"]) .dq-cross { stroke-width: 4; }
+.chart-key { margin: 4px 0 0; text-align: center; font-size: var(--text-xs); }
 .scatter-point { cursor: pointer; }
 .scatter-dot { fill: var(--plot-color); stroke: var(--surface); stroke-width: 1; }
 .scatter-point:is(:hover, :focus-visible, [aria-pressed="true"]) .scatter-dot { stroke: var(--ink); stroke-width: 1.5; }

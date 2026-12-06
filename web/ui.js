@@ -95,6 +95,10 @@ export const eventKeys = { i: ['I'], b: ['B', 'F'], p: ['P', 'J'], m: ['M'], v: 
 export const athleteSexes = [['', 'Not specified'], ['woman', 'Woman'], ['man', 'Man']];
 export const sexLabel = sex => athleteSexes.find(([value]) => value === sex)?.[1] ?? athleteSexes[0][1];
 export const sexClass = sex => sex === 'woman' ? 'sex-woman' : sex === 'man' ? 'sex-man' : 'sex-unspecified';
+const dqCross = (x, y) => `<g transform="translate(${x} ${y})" aria-hidden="true">
+  <rect class="dq-hit-area" x="-8" y="-8" width="16" height="16"/>
+  <path class="dq-cross" d="M-5 -5l10 10m0 -10l-10 10"/>
+</g>`;
 
 export function chart(items, { label, unit, kind = 'bar', sex = '' }) {
   const data = items.filter(point => measured(point.value));
@@ -131,11 +135,11 @@ export function chart(items, { label, unit, kind = 'bar', sex = '' }) {
       inLine = false;
       return xLabel;
     }
-    const y = hasValue ? dy(point.value) : bottom + 40;
+    const y = hasValue ? dy(point.value) : bottom + 38;
     if (!point.dq) path += (inLine ? ' L' : ' M') + x + ',' + y;
     inLine = hasValue && !point.dq;
-    const shape = !hasValue
-      ? `<text class="dq-status" x="${x}" y="${y}" text-anchor="middle">DQ</text>`
+    const shape = point.dq
+      ? dqCross(x, y)
       : kind === 'line'
       ? `<circle cx="${x}" cy="${y}" r="5"/>`
       : `<rect x="${x - barWidth / 2}" y="${y}" width="${barWidth}" height="${Math.max(1, bottom - y)}" rx="3"/>`;
@@ -143,7 +147,7 @@ export function chart(items, { label, unit, kind = 'bar', sex = '' }) {
   }).join('');
   return `<div class="chart-scroll"><svg class="chart series${compact ? ' compact-series' : ''}"
     style="--series-width:${width}px" viewBox="0 0 ${width} ${height}" role="${hasDq ? 'group' : 'img'}" aria-label="${esc(label)} (${esc(unit)})">${data.length ? `<text x="${left}" y="13">${esc(unit)}</text>` : ''}${lines}${kind === 'line' && path ? `<path d="${path}" class="trend ${sexClass(sex)}"/>` : ''}${points}</svg></div>${hasDq ? `
-    <p class="chart-key"><span class="dq-label${data.some(point => point.dq) ? ' dq-point-key' : ''}">Disqualified</span>${hasUnmeasuredDq ? ' · DQ below the dates indicates no plottable measurement' : ''}</p>` : ''}`;
+    <p class="chart-key dq-label"><span aria-hidden="true">×</span> Disqualified</p>` : ''}`;
 }
 
 function plotScale(values, minPixel, maxPixel) {
@@ -225,16 +229,17 @@ export function scatter(items, [xField, yField], pinned) {
   }).join('');
   const dots = [...groups.values()].map(group => group.map((item,index) => {
     const poolLabel = item.pool === 'mixed' ? 'Mixed-pool average' : item.pool + ' m pool';
-    const text = esc(`${item.name}, ${sexLabel(item.sex)}, ${poolLabel}, ${xField.label} ${tick(xField,item.x)}, ${yField.label} ${tick(yField,item.y)}`);
+    const dqLabel = item.dq ? (item.average ? ', Includes disqualified attempts' : ', Disqualified') : '';
+    const text = esc(`${item.name}, ${sexLabel(item.sex)}, ${poolLabel}, ${xField.label} ${tick(xField,item.x)}, ${yField.label} ${tick(yField,item.y)}${dqLabel}`);
     // Fan out coincident points when their shapes need to remain recognizable.
-    const separate = group.length > 1 && group.some(point => point.pool !== 50);
+    const separate = group.length > 1 && group.some(point => point.pool !== 50 || point.dq);
     const angle = index * 2 * Math.PI / group.length;
     const offset = separate ? 6 / Math.sin(Math.PI / group.length) : 0;
     const px = x.at(item.x) + offset * Math.cos(angle);
     const py = y.at(item.y) + offset * Math.sin(angle);
     return `<g class="chart-point scatter-point ${sexClass(item.sex)}" tabindex="0" role="button" aria-label="${text}"
       aria-pressed="${pinned.has(item.id)}" data-scatter-point="${esc(item.id)}" data-x="${px}" data-y="${py}">
-      ${scatterDot(px,py,index,separate ? 1 : group.length,item.pool)}</g>`;
+      ${item.dq ? dqCross(px, py) : scatterDot(px,py,index,separate ? 1 : group.length,item.pool)}</g>`;
   }).join('')).join('');
   const labels = items.map(item => {
     const lines = plotNameLines(item.name, line => measure(line) <= 168);

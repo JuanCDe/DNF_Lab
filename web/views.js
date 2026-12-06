@@ -528,6 +528,7 @@ export function comparison(athletes, runs, state, filtersChanged, competitionDat
   const axisFields = state.axes.map(key=>compareFields[key]);
   const points = axisFields.length === 2 ? chartRows.map(row=>({
     id: row.athlete.id, name: row.athlete.name, sex: row.athlete.sex, pool: row.pool, x: axisFields[0].get(row), y: axisFields[1].get(row),
+    dq: Boolean(row.disqualified), average: state.mode === 'mean',
   })).filter(point=>measured(point.x) && measured(point.y)) : [];
   const plotTitle = axisFields.length === 2 ? axisFields.map(field => field.label).join(' vs ') : 'Scatter plot';
   const [presetId, preset] = Object.entries(scatterPresets).find(([, item]) =>
@@ -599,7 +600,8 @@ export function comparison(athletes, runs, state, filtersChanged, competitionDat
             </select></label>
             ${preset ? metricHelp('metric-pair', 'this metric pair', preset.note) : ''}
           </div>
-          ${points.length ? `<p class="scatter-pool-key">■ 25 m &nbsp; ● 50 m${points.some(point => point.pool === 'mixed') ? ' &nbsp; ◆ Mixed-pool average' : ''}</p>` : ''}
+          ${points.length ? `<p class="scatter-pool-key">■ 25 m &nbsp; ● 50 m${points.some(point => point.pool === 'mixed') ? ' &nbsp; ◆ Mixed-pool average' : ''}
+            ${points.some(point => point.dq) ? ` &nbsp; <span class="dq-label">× ${state.mode === 'mean' ? 'Includes DQ' : 'Disqualified'}</span>` : ''}</p>` : ''}
           ${axisFields.length === 2 ? scatter(points,axisFields,state.pinned) : empty('chart','Select an X and Y metric')}
           <div class="axis-controls">${axisSelect(0)}${axisSelect(1)}</div>
         </section>
