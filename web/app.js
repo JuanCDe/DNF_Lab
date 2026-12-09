@@ -39,7 +39,7 @@ let currentCue = null;
 let profileLinkQueue = Promise.resolve();
 
 const newId = () => crypto.randomUUID();
-const competitionDate = record => competitionDates.get(competitionKey(record.competition)) ?? '';
+const competitionDate = record => record.competitionDate ?? record.date ?? competitionDates.get(competitionKey(record.competition)) ?? '';
 function newRun(fields = {}) {
   return { id: newId(), revision: 0, origin: 'video', athleteId: '', competition: '',
     pool: 50, events: [], createdAt: new Date().toISOString(), ...fields };
@@ -101,7 +101,7 @@ function queueSave(record, { link = false, eventDate } = {}) {
       const result = await api('/api/runs/' + record.id, 'PUT', payload);
       const savedDate = result.competitionDate !== undefined;
       if (savedDate) {
-        competitionDates.set(edit.key, result.competitionDate);
+        record.competitionDate = result.competitionDate;
         if (competitionDateEdits.get(record.id) === edit) competitionDateEdits.delete(record.id);
         if (activeView === 'studio') refreshCompetitionDate();
       }

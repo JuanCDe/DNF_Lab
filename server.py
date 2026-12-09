@@ -54,6 +54,12 @@ def save_record(db, kind, item, expected):
     current = db.execute(f"SELECT revision FROM {kind} WHERE id = ?", (db_id,)).fetchone()
     if (current[0] if current else 0) != expected:
         raise Conflict
+    if kind == "runs":
+        if "competitionDate" not in item:
+            previous = db.execute("SELECT body FROM runs WHERE id = ?", (db_id,)).fetchone()
+            source = json.loads(previous[0]) if previous else item
+            item["competitionDate"] = attempt_date(db, source)
+        validate_date(item["competitionDate"])
     revision = expected + 1
     body = json.dumps(item, ensure_ascii=False, allow_nan=False)
     if kind == "athletes":
@@ -70,14 +76,20 @@ def save_record(db, kind, item, expected):
     return {**item, "revision": revision}
 
 
-def save_competition_date(db, name, value):
-    key = normalize("NFC", " ".join(name.split())).lower() if isinstance(name, str) else ""
-    if not key or not isinstance(value, str) or (value and date.fromisoformat(value).isoformat() != value):
+def validate_date(value):
+    if not isinstance(value, str) or (value and date.fromisoformat(value).isoformat() != value):
         raise ValueError
-    db.execute("""
-        INSERT INTO competition_dates VALUES (?, ?)
-        ON CONFLICT(name_key) DO UPDATE SET date=excluded.date
-    """, (key, value))
+
+
+def attempt_date(db, item):
+    if "competitionDate" in item:
+        return item["competitionDate"]
+    if item.get("date"):
+        return item["date"]
+    name = item.get("competition", "")
+    key = normalize("NFC", " ".join(name.split())).lower() if isinstance(name, str) else ""
+    row = db.execute("SELECT date FROM competition_dates WHERE name_key = ?", (key,)).fetchone()
+    return row[0] if row else ""
 
 
 class Conflict(Exception):
@@ -143,6 +155,8 @@ class Handler(SimpleHTTPRequestHandler):
                 ] for table in ("athletes", "runs")
             }
             data["competitionDates"] = dict(db.execute("SELECT name_key, date FROM competition_dates"))
+            for item in data["runs"]:
+                item["competitionDate"] = attempt_date(db, item)
         self.json_response(data)
 
     def do_POST(self):
@@ -201,12 +215,7 @@ class Handler(SimpleHTTPRequestHandler):
                     if kind == "runs" and (payload.get("pool") not in (25, 50)
                                            or not isinstance(payload.get("events"), list)):
                         raise ValueError
-                    changes_date = kind == "runs" and "competitionDate" in payload
-                    competition_date = payload.pop("competitionDate") if changes_date else None
                     result = save_record(db, kind, payload, revision)
-                    if changes_date:
-                        save_competition_date(db, payload.get("competition"), competition_date)
-                        result["competitionDate"] = competition_date
             self.json_response(result)
         except Conflict:
             self.json_response({"error": "Another window changed this record. Reload before editing it again."}, 409)
